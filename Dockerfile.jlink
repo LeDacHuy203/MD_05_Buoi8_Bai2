@@ -1,0 +1,47 @@
+# ==============================================================================
+# Bonus Multi-Stage + jlink Custom JRE (Tối ưu nâng cao cho Production)
+# Sử dụng jlink cắt tỉa chỉ giữ lại các Java module Spring Boot thực sự cần,
+# đưa cả dung lượng uncompressed (DISK USAGE) xuống dưới 120MB.
+# ==============================================================================
+FROM eclipse-temurin:17-jdk-alpine AS builder
+
+WORKDIR /app
+
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle ./gradle
+RUN chmod +x gradlew && ./gradlew dependencies --no-daemon
+
+COPY src ./src
+RUN ./gradlew bootJar --no-daemon
+
+# Tạo custom minimal JRE bằng jlink từ JDK 17
+# Lưu ý: Spring Core vẫn cần java.desktop cho java.beans.PropertyEditorSupport
+RUN jlink \
+    --add-modules java.base,java.logging,java.xml,java.naming,java.desktop,java.management,java.security.jgss,java.instrument,jdk.unsupported,jdk.crypto.ec \
+    --strip-debug \
+    --no-man-pages \
+    --no-header-files \
+    --compress=2 \
+    --output /opt/jre-minimal
+
+# ==============================================================================
+# Stage 2: Minimal Alpine Runtime + Custom JRE
+# ==============================================================================
+FROM alpine:3.21
+
+WORKDIR /app
+
+RUN addgroup -S appgroup \
+    && adduser -S appuser -G appgroup
+
+ENV JAVA_HOME=/opt/jre-minimal
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+
+COPY --from=builder /opt/jre-minimal /opt/jre-minimal
+COPY --from=builder --chown=appuser:appgroup /app/build/libs/*.jar app.jar
+
+USER appuser
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

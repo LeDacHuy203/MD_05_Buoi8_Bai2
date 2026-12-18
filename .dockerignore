@@ -1,0 +1,11 @@
+.git
+.gitignore
+.gitattributes
+.gradle
+build
+.idea
+.vscode
+*.md
+Dockerfile*
+docs
+screenshots

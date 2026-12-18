@@ -1,0 +1,14 @@
+# ==============================================================================
+# Single-Stage Dockerfile (CHƯA TỐI ƯU — CHỈ DÙNG ĐỂ SO SÁNH DUNG LƯỢNG)
+# Nhược điểm: mang toàn bộ JDK, Gradle cache và mã nguồn thô vào image cuối cùng
+# ==============================================================================
+FROM eclipse-temurin:17-jdk-alpine
+
+WORKDIR /app
+
+COPY . .
+RUN chmod +x gradlew && ./gradlew bootJar --no-daemon
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "build/libs/cart-service.jar"]
